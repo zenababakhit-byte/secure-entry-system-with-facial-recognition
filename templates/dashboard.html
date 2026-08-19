@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+
+{% block title %}Kontrol Paneli | FaceID Guard{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <!-- Header Section -->
+    <div class="dashboard-header">
+        <div class="header-info">
+            <h1>Biyometrik Güvenlik Paneli</h1>
+            <p class="subtitle">Hoş geldiniz, <span class="accent-text">{{ user.first_name|default:user.username }}</span>. Biyometrik kimlik durumunuzu ve erişim loglarınızı yönetin.</p>
+        </div>
+        <div class="header-actions">
+            <button type="button" class="btn btn-outline" id="btn-test-face-toggle" onclick="toggleDashboardFaceTest()">
+                <i data-lucide="scan"></i> Canlı Yüz Tanıma Testi Yap
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="triggerManualModelTraining()">
+                <i data-lucide="cpu"></i> Modeli Yeniden Eğit
+            </button>
+            <a href="{% url 'logout' %}" class="btn btn-danger-outline">
+                <i data-lucide="log-out"></i> Çıkış Yap
+            </a>
+        </div>
+    </div>
+
+    <!-- Live Test Section (Hidden by default, toggled via button) -->
+    <div id="dash-test-area" class="glass-card" style="display: none; margin-bottom: 2rem; border-color: rgba(0, 242, 254, 0.4);">
+        <div class="card-title-row">
+            <h3><i data-lucide="sparkles"></i> Canlı Biyometrik Doğrulama Testi</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleDashboardFaceTest()"><i data-lucide="x"></i> Kapat</button>
+        </div>
+        <p class="subtitle" style="margin-bottom: 1rem;">Oturumunuzu kapatmadan yüzünüzü kameraya göstererek LBPH modelinin sizi kaç puanla tanıdığını anlık test edebilirsiniz.</p>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: center;">
+            <div class="camera-viewport mini-viewport">
+                <video id="dash-test-video" autoplay playsinline muted></video>
+                <canvas id="dash-overlay-canvas" width="640" height="480"></canvas>
+            </div>
+            <div>
+                <button type="button" class="btn btn-primary btn-lg" onclick="runDashboardSingleVerify()">
+                    <i data-lucide="scan-face"></i> Anlık Test Karesi Al ve Puanla
+                </button>
+                <div id="dash-test-result" style="display: none; margin-top: 1rem;" class="alert"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap primary">
+                <i data-lucide="scan-face"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Biyometrik Durum</span>
+                <span class="stat-value">
+                    {% if profile.face_registered %}
+                        <span class="badge badge-success"><i data-lucide="check-circle-2"></i> Aktif (Kayıtlı)</span>
+                    {% else %}
+                        <span class="badge badge-warning"><i data-lucide="alert-triangle"></i> Yüz Kaydı Yok</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap info">
+                <i data-lucide="layers"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Eğitilen Yüz Örneği</span>
+                <span class="stat-value">{{ profile.face_sample_count }} Adet Kare</span>
+            </div>
+        </div>
+
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap success">
+                <i data-lucide="clock"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Son Biyometrik Giriş</span>
+                <span class="stat-value-sub">
+                    {% if profile.last_biometric_login %}
+                        {{ profile.last_biometric_login|date:"d M Y - H:i:s" }}
+                    {% else %}
+                        İlk Oturum
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap purple">
+                <i data-lucide="shield-check"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Yapay Zeka Modeli</span>
+                <span class="stat-value">
+                    {% if trained_model_exists %}
+                        <span class="badge badge-primary"><i data-lucide="cpu"></i> LBPH YML Hazır</span>
+                    {% else %}
+                        <span class="badge badge-danger">Model Yok</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Split -->
+    <div class="dashboard-content-grid">
+        <!-- Holographic Biometric ID Badge Card -->
+        <div class="biometric-id-card">
+            <div class="badge-chip"></div>
+            
+            <div class="id-profile-row">
+                <div class="id-avatar-wrap">
+                    {{ user.username|slice:":2"|upper }}
+                </div>
+                <div>
+                    <h3 class="id-name">{{ user.first_name }} {{ user.last_name|default:user.username }}</h3>
+                    <span class="id-role">BİYOMETRİK KİMLİK KARTI &bull; DÜZEY 3</span>
+                </div>
+            </div>
+
+            <div class="id-telemetry-grid">
+                <div class="id-data-item">
+                    <span class="lbl">Kullanıcı ID</span>
+                    <span class="val">#USR-00{{ user.id }}</span>
+                </div>
+                <div class="id-data-item">
+                    <span class="lbl">Kullanıcı Adı</span>
+                    <span class="val">@{{ user.username }}</span>
+                </div>
+                <div class="id-data-item">
+                    <span class="lbl">Kayıt Tarihi</span>
+                    <span class="val">{{ profile.created_at|date:"d.m.Y" }}</span>
+                </div>
+                <div class="id-data-item">
+                    <span class="lbl">Doğrulama Motoru</span>
+                    <span class="val">OpenCV 5.x</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Logs Table Card -->
+        <div class="logs-card glass-card">
+            <div class="card-title-row">
+                <h3><i data-lucide="history"></i> Son Erişim Denemeleri</h3>
+                <a href="{% url 'logs' %}" class="link-accent">Tüm Günlüğü Gör &rarr;</a>
+            </div>
+
+            {% if recent_logs %}
+            <div class="table-responsive">
+                <table class="cyber-table">
+                    <thead>
+                        <tr>
+                            <th>Tarih / Saat</th>
+                            <th>Yöntem</th>
+                            <th>Durum</th>
+                            <th>Güven Skoru</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_logs %}
+                        <tr>
+                            <td class="font-mono text-muted">{{ log.created_at|date:"H:i:s - d/m/Y" }}</td>
+                            <td>
+                                {% if log.auth_method == 'FACE_BIOMETRIC' %}
+                                    <span class="method-badge face"><i data-lucide="scan"></i> Yüz</span>
+                                {% else %}
+                                    <span class="method-badge pass"><i data-lucide="key"></i> Şifre</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if log.status == 'SUCCESS' %}
+                                    <span class="badge badge-success">Başarılı</span>
+                                {% elif log.status == 'UNKNOWN_FACE' %}
+                                    <span class="badge badge-danger">Tanınmadı</span>
+                                {% else %}
+                                    <span class="badge badge-warning">{{ log.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if log.auth_method == 'FACE_BIOMETRIC' %}
+                                    <div class="confidence-bar-wrap">
+                                        <div class="confidence-bar">
+                                            <div class="bar-fill" style="width: {{ log.confidence_score }}%;"></div>
+                                        </div>
+                                        <span class="font-mono">%{{ log.confidence_score|floatformat:1 }}</span>
+                                    </div>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="font-mono text-muted">{{ log.ip_address|default:"127.0.0.1" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                <i data-lucide="shield" style="width: 48px; height: 48px; margin-bottom: 0.5rem;"></i>
+                <p>Henüz kayıtlı bir erişim günlüğü bulunmuyor.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

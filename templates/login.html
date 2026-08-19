@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block title %}Biyometrik Giriş | FaceID Guard{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card glass-card">
+        <!-- Auth Header -->
+        <div class="auth-header">
+            <div class="header-badge">
+                <i data-lucide="shield-check"></i>
+                <span>Biyometrik Kimlik Doğrulama</span>
+            </div>
+            <h1>Yüz Tanıma ile Güvenli Giriş</h1>
+            <p class="subtitle">Kameranıza bakın veya kayıtlı hesap bilgilerinizle oturum açın.</p>
+        </div>
+
+        {% if error_message %}
+        <div class="alert alert-danger">
+            <i data-lucide="alert-circle"></i>
+            <span>{{ error_message }}</span>
+        </div>
+        {% endif %}
+
+        <!-- Tab Controls -->
+        <div class="tab-controls">
+            <button type="button" class="tab-btn active" id="tab-face-btn" onclick="switchAuthTab('face')">
+                <i data-lucide="scan"></i> Yüz ile Giriş (Biyometrik)
+            </button>
+            <button type="button" class="tab-btn" id="tab-pass-btn" onclick="switchAuthTab('password')">
+                <i data-lucide="key-round"></i> Şifre ile Giriş
+            </button>
+        </div>
+
+        <!-- TAB 1: Face Login -->
+        <div class="tab-content active" id="face-login-tab">
+            <div class="camera-viewport">
+                <video id="webcam-video" autoplay playsinline muted></video>
+                <canvas id="face-overlay-canvas" width="640" height="480"></canvas>
+                
+                <!-- HUD Targeting Elements -->
+                <div class="camera-hud" id="camera-hud">
+                    <div class="hud-corner top-left"></div>
+                    <div class="hud-corner top-right"></div>
+                    <div class="hud-corner bottom-left"></div>
+                    <div class="hud-corner bottom-right"></div>
+                    
+                    <div class="hud-telemetry-bar">
+                        <span class="hud-telemetry-item"><i data-lucide="activity"></i> 30 FPS</span>
+                        <span class="hud-telemetry-item">&bull;</span>
+                        <span class="hud-telemetry-item">640x480</span>
+                        <span class="hud-telemetry-item">&bull;</span>
+                        <span class="hud-telemetry-item">LBPH AI</span>
+                    </div>
+
+                    <div class="hud-scan-line" id="hud-scan-line"></div>
+                    <div class="hud-target-oval"></div>
+                    
+                    <div class="hud-status" id="hud-status">
+                        <span class="hud-dot"></span>
+                        <span id="hud-status-text">Kamera başlatılıyor...</span>
+                    </div>
+                </div>
+
+                <!-- Match Overlay Card -->
+                <div class="match-result-overlay" id="match-overlay">
+                    <div class="match-icon-circle" id="match-icon-circle">
+                        <i data-lucide="check" id="match-icon"></i>
+                    </div>
+                    <h3 id="match-title">Erişim Onaylandı</h3>
+                    <p id="match-subtitle">Kullanıcı Doğrulandı</p>
+                    <div class="confidence-badge" id="match-confidence">
+                        <span>Güven Oranı: %96.2</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Face Login Actions -->
+            <div class="face-actions">
+                <div class="auto-scan-toggle">
+                    <label class="switch">
+                        <input type="checkbox" id="auto-scan-checkbox" checked>
+                        <span class="slider round"></span>
+                    </label>
+                    <span>Otomatik Yüz Algılama &amp; Anlık Giriş</span>
+                </div>
+
+                <div class="action-buttons-row">
+                    <button type="button" class="btn btn-primary btn-lg" id="btn-manual-verify" onclick="triggerFaceVerification()">
+                        <i data-lucide="scan-face"></i> Yüzü Tara &amp; Doğrula
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btn-toggle-cam" onclick="toggleWebcam()">
+                        <i data-lucide="camera-off"></i> Kamerayı Durdur
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Password Login -->
+        <div class="tab-content" id="password-login-tab">
+            <form method="POST" action="{% url 'login' %}" class="auth-form">
+                {% csrf_token %}
+                <input type="hidden" name="password_login" value="1">
+                
+                <div class="form-group">
+                    <label for="username"><i data-lucide="user"></i> Kullanıcı Adı</label>
+                    <input type="text" id="username" name="username" class="form-control" placeholder="Kullanıcı adınızı girin" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password"><i data-lucide="lock"></i> Şifre</label>
+                    <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-block btn-lg">
+                    <i data-lucide="log-in"></i> Oturum Aç
+                </button>
+            </form>
+        </div>
+
+        <!-- Card Footer -->
+        <div class="auth-footer">
+            <p>Biyometrik yüz profiliniz henüz kayıtlı değil mi? <a href="{% url 'register' %}" class="link-accent">Yeni Yüz Kaydı Oluşturun &rarr;</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        initFaceLoginCamera();
+    });
+</script>
+{% endblock %}

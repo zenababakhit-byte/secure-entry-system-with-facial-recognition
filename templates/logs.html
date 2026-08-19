@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+
+{% block title %}Erişim Günlükleri &amp; Güvenlik Raporu | FaceID Guard{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <div class="dashboard-header">
+        <div class="header-info">
+            <h1><i data-lucide="shield-alert"></i> Biyometrik Erişim Günlükleri</h1>
+            <p class="subtitle">Yüz tanıma ve şifre tabanlı tüm kimlik doğrulama denemelerinin güvenli denetim kaydı.</p>
+        </div>
+        <div class="header-actions">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline">
+                <i data-lucide="arrow-left"></i> Panele Dön
+            </a>
+        </div>
+    </div>
+
+    <!-- Logs Overview Stats -->
+    <div class="stats-grid" style="margin-bottom: 1.5rem;">
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap primary">
+                <i data-lucide="list"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Toplam Kayıt</span>
+                <span class="stat-value">{{ logs|length }} Giriş Denemesi</span>
+            </div>
+        </div>
+
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap success">
+                <i data-lucide="check-circle"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Doğrulama Motoru</span>
+                <span class="stat-value">OpenCV LBPH</span>
+            </div>
+        </div>
+
+        <div class="stat-card glass-card">
+            <div class="stat-icon-wrap info">
+                <i data-lucide="lock"></i>
+            </div>
+            <div class="stat-data">
+                <span class="stat-label">Güvenlik Durumu</span>
+                <span class="stat-value"><span class="badge badge-success">Güvenli</span></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="glass-card table-full-card">
+        <div class="card-title-row">
+            <h3><i data-lucide="file-text"></i> Denetim Kayıtları (Audit Log)</h3>
+        </div>
+
+        {% if logs %}
+        <div class="table-responsive">
+            <table class="cyber-table">
+                <thead>
+                    <tr>
+                        <th>Zaman Damgası</th>
+                        <th>Kullanıcı</th>
+                        <th>Yöntem</th>
+                        <th>Sonuç</th>
+                        <th>Güven Oranı (%)</th>
+                        <th>Mesafe Skoru</th>
+                        <th>IP Adresi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="font-mono text-muted">{{ log.created_at|date:"d.m.Y H:i:s" }}</td>
+                        <td>
+                            {% if log.user %}
+                                <span class="font-semibold">{{ log.user.username }}</span>
+                            {% else %}
+                                <span class="text-danger">Bilinmeyen / Eşleşmedi</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.auth_method == 'FACE_BIOMETRIC' %}
+                                <span class="method-badge face"><i data-lucide="scan"></i> Yüz Tanıma</span>
+                            {% else %}
+                                <span class="method-badge pass"><i data-lucide="key"></i> Şifre</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.status == 'SUCCESS' %}
+                                <span class="badge badge-success"><i data-lucide="check-circle"></i> Başarılı</span>
+                            {% elif log.status == 'UNKNOWN_FACE' %}
+                                <span class="badge badge-danger"><i data-lucide="x-circle"></i> Tanınmayan Yüz</span>
+                            {% elif log.status == 'NO_FACE' %}
+                                <span class="badge badge-warning"><i data-lucide="alert-circle"></i> Yüz Yok</span>
+                            {% else %}
+                                <span class="badge badge-danger"><i data-lucide="x-circle"></i> Başarısız</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.auth_method == 'FACE_BIOMETRIC' %}
+                                <div class="confidence-bar-wrap">
+                                    <div class="confidence-bar">
+                                        <div class="bar-fill" style="width: {{ log.confidence_score }}%;"></div>
+                                    </div>
+                                    <span class="font-mono">%{{ log.confidence_score|floatformat:1 }}</span>
+                                </div>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="font-mono text-muted">{{ log.distance_metric|floatformat:2|default:"-" }}</td>
+                        <td class="font-mono text-muted">{{ log.ip_address|default:"127.0.0.1" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+            <i data-lucide="inbox" style="width: 48px; height: 48px; margin-bottom: 0.5rem;"></i>
+            <p>Sistemde henüz bir erişim kaydı bulunmamaktadır.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
